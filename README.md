@@ -38,7 +38,7 @@ biliaudio -n BV1GJ411x7h7
 biliaudio serve -addr :8080
 ```
 
-## 命令行参数
+### 命令行参数
 
 | 参数 | 说明 |
 | --- | --- |
@@ -57,6 +57,18 @@ biliaudio serve -addr :8080
 
 退出码：`0` 成功，`1` 有下载失败或解析失败，`2` 用法错误。
 
+
+
+## 命令行版本
+
+```bash
+biliaudio 'https://www.bilibili.com/video/BV1TUNEzcEpx/?spm_id_from=333.788.recommend_more_video.3&trackid=web_related_0.router-related-2479604-grjpt.1794617193856.694&vd_source=10d0f86227f3c318f8237345caac47c8'
+```
+
+![cli](./example/cli.png)
+
+
+
 ## 网页版
 
 ```bash
@@ -68,6 +80,8 @@ biliaudio serve -addr :8080 -token mysecret    # 手机访问 http://<IP>:8080/?
 启动后会打印可访问地址（含局域网 IP），手机连同一个 Wi-Fi 直接打开即可。
 页面是移动端优先的响应式布局：解析结果卡片 + 底部吸附的原生音频播放器，
 可试听、拖动进度条、点击下载。
+
+![web](./example/web.png)
 
 **静态资源已用 `go:embed` 编进二进制**——模板、CSS、JS、图标全部内嵌，
 不需要 APlayer 之类的外部 CDN，因此部署时只需要拷贝一个可执行文件。
@@ -84,9 +98,11 @@ biliaudio serve -addr :8080 -token mysecret    # 手机访问 http://<IP>:8080/?
 路由：`/` 首页、`POST /api/parse` 表单解析（禁用 JS 也能用）、
 `GET /api/parse` JSON 接口、`GET /api/proxy/<base64url>` 音频转发、`/healthz` 探活。
 
+
+
 ### 确认线上跑的是哪一版
 
-改完代码却「看起来没生效」是最费时间的排查，所以版本信息是可核验的：
+版本信息是可核验的：
 
 ```bash
 biliaudio -version              # 本机二进制：v1.0.1 (7a292a2) 2026-10-12T17:18:49Z
@@ -97,6 +113,8 @@ curl -s localhost:8080/healthz | python3 -m json.tool
 ```
 
 `started` 是进程启动时间——如果它比你重启的时间还早，说明服务其实没重启成功。
+
+
 
 ### 部署到 VPS
 
@@ -147,7 +165,9 @@ server {
 sudo systemctl enable --now biliaudio
 ```
 
-## 特性
+
+
+### 特性
 
 - **最高音质**：`fnval=16|4048`（DASH + Hi-Res + 杜比全景声），自动在
   `dash.audio` 里挑 `bandwidth` 最大的一档
@@ -160,6 +180,8 @@ sudo systemctl enable --now biliaudio
   按字符（而非字节）截断，不会切坏汉字
 - **中断安全**：Ctrl-C 保留 `.part`，下次重跑自动续传
 - **适合管道**：输出重定向时自动关闭颜色与动态进度条
+
+
 
 ### 网页版的额外设计
 
@@ -176,7 +198,11 @@ sudo systemctl enable --now biliaudio
   地址、隐私模式下不会保存 Cookie，那样会出现「页面能看、一解析就 403」
 - **透明传输**：Range/Content-Range 原样透传，手机浏览器可正常拖动进度条
 
-## 油猴脚本（在 B 站页面直接下载）
+
+
+## 油猴脚本版
+
+在 B 站页面直接下载。
 
 `userscript/biliaudio.user.js` 把下载入口直接放到 B 站视频页的播放窗口下方，
 不需要启动 `biliaudio serve`，也不需要手动复制视频链接。
@@ -189,32 +215,10 @@ sudo systemctl enable --now biliaudio
    「下载音频」提示；
 4. 点击图标，脚本会自动读取当前视频/分 P，选择最高码率的 DASH 音频轨并下载。
 
-实现要点：
+![userscript](./example/userscript.png)
 
-- 视频 ID 和 cid 优先从 URL、`window.__INITIAL_STATE__` 读取；缺失时回退到
-  `x/web-interface/view` 接口，因此从推荐位或列表页进入也能识别；
-- 接口请求走页面自身的 `fetch`（Origin / Referer / Cookie 与播放器一致，
-  不会因为扩展 Origin 触发 412）；
-- 音频地址来自 `x/player/playurl`（`fnval=4048`，包含 DASH / Hi-Res / 杜比），
-  接口失败时回退到播放器已经拿到的 `window.__playinfo__`；
-- 自动挑选 `dash.audio` 中 `bandwidth` 最大的一档；没有 `dash.audio` 时回退到
-  杜比/无损音轨，并按 MIME 决定 `.m4a` / `.flac` 等扩展名；
-- 音频也通过页面自身的 `fetch` 流式下载（`credentials: 'omit'`，B 站 CDN
-  的 CORS 为 `*`）；进度、成功、失败都会更新到按钮的 `title` 提示
-  （图标同时脉冲/变色），直链失败时自动尝试 `backupUrl`；
-- 按钮放在 `.video-toolbar-left-main`（`.video-toolbar-left` 内部），
-  B 站重新渲染工具栏后会自动补回；
-- 不会在 B 站 Vue 完成挂载/注水前往工具栏里插节点：脚本会先等根组件、
-  顶栏和播放器 DOM 都就绪（并额外等待 500ms），避免破坏 hydration 导致
-  顶栏等组件被卸载；
-- 按钮只显示图标、不占文字宽度；下载/成功/失败状态通过 `title` 提示和
-  图标颜色、脉冲动画表达，不额外插入文字；
-- **站点仅限 B 站**：`@match` 只匹配 `www.bilibili.com` 的 `/video/*` 和
-  `/list/*`，脚本内还会校验 `location.hostname` 必须是 `bilibili.com` 或其子域；
-- 不申请 `GM_xmlhttpRequest` / `@connect` 跨域权限，所有网络请求都由当前
-  B 站页面自身的 `fetch` 发出，因此**不会弹出跨域授权确认**；
-- 番剧/课程等 PGC 页面使用另一套接口，不在脚本支持范围内；
-- 高音质/会员音质取决于当前浏览器登录的 B 站账号权限。
+
+
 
 ## 目录结构
 
@@ -245,6 +249,8 @@ sudo systemctl enable --now biliaudio
 └── Makefile
 ```
 
+
+
 ## 开发
 
 ```bash
@@ -261,6 +267,8 @@ ID 提取与大小写敏感性、分 P 展开与选择、文件名模板与清�
 完整下载/续传/Range 被忽略/中途断流重试/超时取消、一次端到端的
 「解析 → 选分 P → 下载」流程，以及网页版的首页/静态资源、表单回退与片段返回、
 JSON 接口、音频 Range 透传、**SSRF 白名单拒绝**、访问令牌与限流。
+
+
 
 ## 说明
 
